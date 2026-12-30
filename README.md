@@ -16,8 +16,9 @@ CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──
 | [`ingestion/terraform`](ingestion/terraform) | CLS logset/topic/index, CloudAudit track, SCF forwarder |
 | [`parser`](parser) | `tencent-cloud-cloudaudit` NG-SIEM parser with test cases and samples |
 | [`detections`](detections) | Seven starter rules with MITRE ATT&CK mapping |
-| [`tools`](tools) | `scf_invoke.py` (egress test), `validate_content.py` (CI checks) |
-| [`docs`](docs) | [Deploy](docs/deploy.md), [troubleshooting](docs/troubleshooting.md) |
+| [`tools`](tools) | `scf_invoke.py` (egress test), `cost_estimate.py` (cost simulation), `validate_content.py` (CI checks) |
+| [`docs`](docs) | [Deploy](docs/deploy.md), [cost estimate](docs/cost.md), [troubleshooting](docs/troubleshooting.md) |
+| [`mssp`](mssp) | Partner / MSSP-owned ingestion: how it works and Tencent cost |
 
 ## Status
 

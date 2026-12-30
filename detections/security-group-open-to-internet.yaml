@@ -12,7 +12,7 @@ query: |
   #Vendor="tencent" #event.module="cloudaudit" #event.outcome="success"
   | cloud.service.name="vpc"
   | event.action=/^(CreateSecurityGroupPolicies|ModifySecurityGroupPolicies|ReplaceSecurityGroupPolicy|ReplaceSecurityGroupPolicies)$/
-  | Vendor.requestParameters=/0\.0\.0\.0\/0|::\/0/
+  | @rawstring=/0\.0\.0\.0\\?\/0|::\\?\/0/
   | table([@timestamp, cloud.account.id, user.name, source.ip, event.action])
 false_positives:
   - Public web services that are meant to be reachable on 80/443.
