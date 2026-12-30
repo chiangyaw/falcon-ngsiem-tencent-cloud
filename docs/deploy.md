@@ -12,8 +12,10 @@ Tencent Cloud CloudAudit → CLS topic → SCF (CLS Function Processing) → Fal
 
 ## 2. Tencent Cloud: account and deployer
 
-1. Identity verification and a payment method on the main account.
+1. Identity verification and a payment method on the main account. CloudAudit tracking sets require a verified account.
 2. Open the CLS, SCF and CloudAudit consoles once each to activate them. Opening SCF creates `SCF_QcsRole`.
+   In CloudAudit, accept the **service authorization** prompt (it creates CloudAudit's service role).
+   Without it, creating the track fails with `FailedOperation: role not exist`.
 3. CAM → Users → **Create User**, programmatic access only. Attach
    `QcloudCLSFullAccess`, `QcloudSCFFullAccess`, `QcloudAuditFullAccess`, `QcloudTagFullAccess`.
    Never use the main account's API key.

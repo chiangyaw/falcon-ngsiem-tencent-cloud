@@ -10,7 +10,7 @@ search_window: 1h
 schedule: 15m
 query: |
   #Vendor="tencent" #event.module="cloudaudit" #event.outcome="success"
-  | event.action=/^(CreateAccessKey|CreateApiKey)$/
-  | table([@timestamp, cloud.account.id, user.name, source.ip, event.action, Vendor.Resources.ResourceName])
+  | cloud.service.name="cam" event.action=/^(AddUserAccessKey|CreateAccessKey)$/
+  | table([@timestamp, cloud.account.id, user.name, Vendor.userIdentity.type, source.ip, event.action, Vendor.resourceName])
 false_positives:
   - Routine key rotation by an administrator or a CI pipeline.

@@ -1,8 +1,8 @@
 name: Tencent Cloud - Burst of denied API calls
 id: tencent-cloudaudit-006
-status: experimental
+status: test
 severity: low
-description: One identity made many failed API calls in a short time, typical of permission discovery with stolen keys.
+description: One identity made many failed API calls (errorCode 11008, not authorized) in a short time, typical of permission discovery with stolen keys.
 mitre_attack:
   tactic: TA0007 Discovery
   technique: T1580 Cloud Infrastructure Discovery

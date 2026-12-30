@@ -11,7 +11,7 @@ schedule: 15m
 query: |
   #Vendor="tencent" #event.module="cloudaudit"
   | cloud.service.name="cloudaudit"
-  | event.action=/^(StopLogging|DeleteAudit|DeleteAuditTrack|ModifyAuditTrack|UpdateAudit)$/
+  | event.action=/^(DeleteAuditTrack|ModifyAuditTrack|StopLogging|DeleteAudit|UpdateAudit)$/
   | table([@timestamp, cloud.account.id, user.name, source.ip, event.action, #event.outcome])
 false_positives:
   - Planned changes to the audit configuration.

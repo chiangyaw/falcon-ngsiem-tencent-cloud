@@ -1,6 +1,6 @@
 name: Tencent Cloud - Root account console login
 id: tencent-cloudaudit-001
-status: experimental
+status: test
 severity: high
 description: The root (main) account signed in to the console. Day-to-day work should use CAM sub-accounts.
 mitre_attack:
@@ -10,8 +10,8 @@ search_window: 1h
 schedule: 15m
 query: |
   #Vendor="tencent" #event.module="cloudaudit"
-  | array:contains(array="event.category[]", value="authentication")
-  | user.name=/^(root|main)$/i
-  | groupBy([cloud.account.id, user.name, source.ip], function=[count(as=logins), max(@timestamp, as=last_seen)])
+  | event.action="ConsoleLogin"
+  | Vendor.userIdentity.type="Root"
+  | groupBy([cloud.account.id, source.ip, Vendor.sessionContext.MFAUsed], function=[count(as=logins), max(@timestamp, as=last_seen)])
 false_positives:
   - Planned break-glass use of the root account.

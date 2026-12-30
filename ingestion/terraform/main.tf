@@ -41,6 +41,12 @@ resource "tencentcloud_cls_index" "audit" {
       status = true
     }
   }
+
+  # Dynamic indexing adds a key-value field for every new log field CLS sees,
+  # so the live rule always drifts from this config.
+  lifecycle {
+    ignore_changes = [rule]
+  }
 }
 
 # ---------------------------------------------------------------------------

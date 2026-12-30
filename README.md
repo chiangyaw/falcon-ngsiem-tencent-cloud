@@ -3,8 +3,8 @@
 Send **Tencent Cloud CloudAudit** events to **CrowdStrike Falcon Next-Gen SIEM**, parse them into CPS/ECS fields,
 and run starter detections on them.
 
-> **Early release.** The ingestion path is tested. The parser and detections are drafts that have not yet been
-> validated against real CloudAudit events. Test in a non-production account first.
+> **v0.2.0.** The ingestion path is tested end to end. The parser is built from real (sanitized) CloudAudit events.
+> Delivery of CloudAudit events through a tracking set into CLS is not yet tested live. Test in a non-production account first.
 
 ```
 CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──> Falcon NG-SIEM
@@ -15,7 +15,7 @@ CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──
 |---|---|
 | [`ingestion/terraform`](ingestion/terraform) | CLS logset/topic/index, CloudAudit track, SCF forwarder |
 | [`parser`](parser) | `tencent-cloud-cloudaudit` NG-SIEM parser with test cases and samples |
-| [`detections`](detections) | Six starter rules with MITRE ATT&CK mapping |
+| [`detections`](detections) | Seven starter rules with MITRE ATT&CK mapping |
 | [`tools`](tools) | `scf_invoke.py` (egress test), `validate_content.py` (CI checks) |
 | [`docs`](docs) | [Deploy](docs/deploy.md), [troubleshooting](docs/troubleshooting.md) |
 
@@ -24,16 +24,28 @@ CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──
 | Part | State |
 |---|---|
 | Ingestion (CLS → SCF → HEC) | Tested end to end on ap-singapore, 2026-12 |
-| CloudAudit → CLS track | Terraform written, not yet tested |
-| Parser | Draft 0.1.0: field names from the CloudAudit API model; to be validated on real CLS-delivered events |
-| Detections | Experimental, not yet fired on real events |
+| CloudAudit → CLS track | Terraform written; not yet tested live (the tracking set needs a verified account) |
+| Parser | 0.2.0: built from real CloudAudit event detail (`eventVersion` 2), test cases from sanitized real events |
+| Detections | 3 checked against real event shapes (`test`), 4 `experimental` |
 
-Contributions with real (sanitized) CloudAudit samples are the most useful thing you can add.
+Contributions with more real (sanitized) CloudAudit samples, especially CAM and VPC write calls, are the most useful thing you can add.
 
 ## Quick start
 
 See [docs/deploy.md](docs/deploy.md). Short version: create the HEC connection with this parser, `terraform apply`,
 enable CLS Function Processing in the console, run the egress test.
+
+## CloudAudit event format
+
+What the parser expects (from real events):
+
+- camelCase fields: `eventName`, `eventSource`, `eventRegion`, `resourceType`, `actionType` (`Read`/`Write`),
+  `eventType` (`ApiCall`/`ConsoleCall`), `sourceIPAddress`, `userAgent`.
+- `eventTime` is epoch seconds.
+- `errorCode` is a string: `"0"` on success, e.g. `"11008"` when the caller is not authorized.
+- `userIdentity.type` is `Root` or `CAMUser`.
+- `userIdentity.sessionContext`, `requestParameters`, `responseElements` and `resources` are JSON **strings**,
+  sometimes encoded twice. The parser unpacks `sessionContext` (e.g. `MFAUsed` on `ConsoleLogin`) and `requestParameters`.
 
 ## Notes
 

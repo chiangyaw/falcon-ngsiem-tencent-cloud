@@ -1,0 +1,17 @@
+name: Tencent Cloud - Root console login without MFA
+id: tencent-cloudaudit-007
+status: test
+severity: high
+description: The root (main) account signed in to the console without MFA.
+mitre_attack:
+  tactic: TA0001 Initial Access
+  technique: T1078.004 Valid Accounts - Cloud Accounts
+search_window: 1h
+schedule: 15m
+query: |
+  #Vendor="tencent" #event.module="cloudaudit"
+  | event.action="ConsoleLogin" Vendor.userIdentity.type="Root"
+  | Vendor.sessionContext.MFAUsed!="Yes"
+  | table([@timestamp, cloud.account.id, source.ip, user_agent.original, Vendor.sessionContext.loginType])
+false_positives:
+  - None expected: enable MFA on the root account.
