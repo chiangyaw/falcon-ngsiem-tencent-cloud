@@ -1,0 +1,151 @@
+name: tencent-cloud-cloudaudit
+description: >-
+  Tencent Cloud CloudAudit management events delivered to a CLS topic and forwarded to Falcon NG-SIEM over HEC
+  by the SCF function in this repo. CPS 1.1.0. Raw fields are kept under Vendor.*.
+  DRAFT 0.1.0: field names follow the CloudAudit LookUpEvents API model (tencentcloud-sdk-python, cloudaudit
+  v20190319, Event); validate against real CLS-delivered samples before relying on it.
+  Community content: https://github.com/chiangyaw/falcon-ngsiem-tencent-cloud
+testCases:
+  # 1. CAM access key created (write, success)
+  - event:
+      rawString: '{"EventId":"11111111-1111-4111-8111-111111111111","EventName":"CreateAccessKey","EventSource":"cam.tencentcloudapi.com","EventTime":"2026-12-30 08:00:00","EventRegion":"ap-singapore","ResourceRegion":"ap-singapore","AccountID":"100000000001","Username":"alice","SourceIPAddress":"203.0.113.10","RequestID":"REQ-0001","ErrorCode":0,"SecretId":"AKID_EXAMPLE_ONLY","ResourceTypeCn":"CAM","Resources":{"ResourceType":"cam","ResourceName":"svc-backup"}}'
+    assertions:
+      - fieldsHaveValues:
+          "#Vendor": "tencent"
+          "#event.module": "cloudaudit"
+          "#event.dataset": "cloudaudit.management"
+          "#event.outcome": "success"
+          event.action: "CreateAccessKey"
+          event.category[0]: "iam"
+          event.type[0]: "creation"
+          user.name: "alice"
+          cloud.account.id: "100000000001"
+          cloud.region: "ap-singapore"
+          cloud.service.name: "cam"
+          source.ip: "203.0.113.10"
+  # 2. Denied CVM security-group change (non-zero ErrorCode)
+  - event:
+      rawString: '{"EventId":"22222222-2222-4222-8222-222222222222","EventName":"CreateSecurityGroupPolicies","EventSource":"vpc.tencentcloudapi.com","EventTime":"2026-12-30 08:05:00","EventRegion":"ap-singapore","AccountID":"100000000001","Username":"ops-role","SourceIPAddress":"198.51.100.20","ErrorCode":403,"RequestID":"REQ-0002"}'
+    assertions:
+      - fieldsHaveValues:
+          "#event.outcome": "failure"
+          error.code: "403"
+          event.category[0]: "configuration"
+          event.type[0]: "change"
+          cloud.service.name: "vpc"
+  # 3. Console login
+  - event:
+      rawString: '{"EventId":"33333333-3333-4333-8333-333333333333","EventName":"ConsoleLogin","EventSource":"cam.tencentcloudapi.com","EventTime":"2026-12-30 08:10:00","EventRegion":"ap-guangzhou","AccountID":"100000000001","Username":"root","SourceIPAddress":"192.0.2.30","ErrorCode":0}'
+    assertions:
+      - fieldsHaveValues:
+          event.category[0]: "authentication"
+          event.type[0]: "start"
+          user.name: "root"
+  # 4. Read call from an internal source: source.ip must not be set
+  - event:
+      rawString: '{"EventId":"44444444-4444-4444-8444-444444444444","EventName":"DescribeInstances","EventSource":"cvm.tencentcloudapi.com","EventTime":"2026-12-30 08:15:00","EventRegion":"ap-singapore","AccountID":"100000000001","Username":"alice","SourceIPAddress":"tencentcloud-internal","ErrorCode":0}'
+    assertions:
+      - fieldsHaveValues:
+          event.category[0]: "configuration"
+          event.type[0]: "access"
+          "#event.outcome": "success"
+        fieldsNotPresent:
+          - source.ip
+fieldsToBeRemovedBeforeParsing: []
+$schema: https://schemas.humio.com/parser/v0.3.0
+script: |
+  // #region PREPARSE
+  parseJson(prefix="Vendor.", excludeEmpty="true", handleNull="discard")
+  // EventTime is "yyyy-MM-dd HH:mm:ss" in the account's console time zone (UTC+8 for most accounts).
+  // Falls back to the HEC "time" if the field is missing or in another format.
+  | case {
+      Vendor.EventTime=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
+        | parseTimestamp(field=Vendor.EventTime, format="yyyy-MM-dd HH:mm:ss", timezone="Asia/Shanghai");
+      *;
+  }
+  // #endregion
+
+  // #region METADATA
+  | Parser.version := "0.1.0"
+  | Vendor := "tencent"
+  | event.module := "cloudaudit"
+  | event.dataset := "cloudaudit.management"
+  | event.kind := "event"
+  | observer.type := "cloud"
+  | ecs.version := "9.2.0"
+  | Cps.version := "1.1.0"
+  // #endregion
+
+  // #region NORMALIZATION
+  | event.action := Vendor.EventName
+  | event.id := Vendor.EventId
+  | cloud.provider := "tencent_cloud"
+  | case {
+      Vendor.EventRegion=* | cloud.region := Vendor.EventRegion;
+      Vendor.ResourceRegion=* | cloud.region := Vendor.ResourceRegion;
+      *;
+  }
+  | case {
+      Vendor.AccountID=* | cloud.account.id := Vendor.AccountID;
+      *;
+  }
+  // cam.tencentcloudapi.com -> cam
+  | case {
+      Vendor.EventSource=/^(?<svc>[a-z0-9-]+)\./ | cloud.service.name := lower(svc);
+      *;
+  }
+
+  // Outcome: ErrorCode 0 (or absent) means the call succeeded
+  | case {
+      Vendor.ErrorCode=* | Vendor.ErrorCode!="0"
+        | event.outcome := "failure" | error.code := Vendor.ErrorCode;
+      * | event.outcome := "success";
+  }
+
+  // Category and type
+  | case {
+      Vendor.EventName=/^(ConsoleLogin|Login|SignIn)/i
+        | array:append(array="event.category[]", values=["authentication"])
+        | array:append(array="event.type[]", values=["start"]);
+      cloud.service.name=/^(cam|sts)$/ | Vendor.EventName=/^(Create|Add|Attach)/
+        | array:append(array="event.category[]", values=["iam"])
+        | array:append(array="event.type[]", values=["creation"]);
+      cloud.service.name=/^(cam|sts)$/ | Vendor.EventName=/^(Delete|Remove|Detach)/
+        | array:append(array="event.category[]", values=["iam"])
+        | array:append(array="event.type[]", values=["deletion"]);
+      cloud.service.name=/^(cam|sts)$/ | Vendor.EventName=/^(Update|Modify|Set|Put)/
+        | array:append(array="event.category[]", values=["iam"])
+        | array:append(array="event.type[]", values=["change"]);
+      cloud.service.name=/^(cam|sts)$/
+        | array:append(array="event.category[]", values=["iam"])
+        | array:append(array="event.type[]", values=["info"]);
+      Vendor.EventName=/^(Create|Delete|Modify|Update|Set|Put|Add|Remove|Attach|Detach|Associate|Disassociate|Run|Terminate|Stop|Start|Reset|Bind|Unbind|Enable|Disable)/
+        | array:append(array="event.category[]", values=["configuration"])
+        | array:append(array="event.type[]", values=["change"]);
+      *
+        | array:append(array="event.category[]", values=["configuration"])
+        | array:append(array="event.type[]", values=["access"]);
+  }
+
+  // Identity
+  | case {
+      Vendor.Username=* | user.name := Vendor.Username;
+      *;
+  }
+
+  // Source: SourceIPAddress can be a service name or an internal marker
+  | case {
+      Vendor.SourceIPAddress=/^(\d{1,3}\.){3}\d{1,3}$/ | source.ip := Vendor.SourceIPAddress;
+      Vendor.SourceIPAddress=/^[0-9a-fA-F]*:[0-9a-fA-F:.]+$/ | source.ip := Vendor.SourceIPAddress;
+      *;
+  }
+  // #endregion
+tagFields:
+  - Cps.version
+  - Vendor
+  - ecs.version
+  - event.dataset
+  - event.kind
+  - event.module
+  - event.outcome
+  - observer.type

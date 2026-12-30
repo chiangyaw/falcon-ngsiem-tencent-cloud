@@ -1,0 +1,18 @@
+name: Tencent Cloud - Security group opened to the internet
+id: tencent-cloudaudit-005
+status: experimental
+severity: medium
+description: An inbound security-group rule was added or changed with source 0.0.0.0/0 or ::/0.
+mitre_attack:
+  tactic: TA0005 Defense Evasion
+  technique: T1562.007 Impair Defenses - Disable or Modify Cloud Firewall
+search_window: 1h
+schedule: 15m
+query: |
+  #Vendor="tencent" #event.module="cloudaudit" #event.outcome="success"
+  | cloud.service.name="vpc"
+  | event.action=/^(CreateSecurityGroupPolicies|ModifySecurityGroupPolicies|ReplaceSecurityGroupPolicy|ReplaceSecurityGroupPolicies)$/
+  | @rawstring=/0\.0\.0\.0\/0|::\/0/
+  | table([@timestamp, cloud.account.id, user.name, source.ip, event.action])
+false_positives:
+  - Public web services that are meant to be reachable on 80/443.

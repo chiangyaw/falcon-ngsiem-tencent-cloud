@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=ingestion/terraform fmt -check -recursive
+      - run: terraform -chdir=ingestion/terraform init -backend=false -input=false
+      - run: terraform -chdir=ingestion/terraform validate
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - run: python -m py_compile ingestion/terraform/function/index.py tools/*.py
+      - run: pip install pyyaml && python tools/validate_content.py

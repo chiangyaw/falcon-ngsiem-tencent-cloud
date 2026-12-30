@@ -1,0 +1,10 @@
+falcon-ngsiem-tencent-cloud
+Copyright 2026 chiangyaw
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This is a community project. It is not an official CrowdStrike or Tencent Cloud product,
+and is not endorsed or supported by either company. CrowdStrike, Falcon, and Falcon
+Next-Gen SIEM are trademarks of CrowdStrike, Inc. Tencent Cloud, CloudAudit, Cloud Log
+Service, and Serverless Cloud Function are trademarks of Tencent. All other trademarks are
+the property of their respective owners.

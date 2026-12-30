@@ -1,0 +1,17 @@
+name: Tencent Cloud - CloudAudit track stopped or deleted
+id: tencent-cloudaudit-004
+status: experimental
+severity: high
+description: A CloudAudit track was stopped, deleted or changed. Turning off audit logging is a common defense-evasion step.
+mitre_attack:
+  tactic: TA0005 Defense Evasion
+  technique: T1562.008 Impair Defenses - Disable or Modify Cloud Logs
+search_window: 1h
+schedule: 15m
+query: |
+  #Vendor="tencent" #event.module="cloudaudit"
+  | cloud.service.name="cloudaudit"
+  | event.action=/^(StopLogging|DeleteAudit|DeleteAuditTrack|ModifyAuditTrack|UpdateAudit)$/
+  | table([@timestamp, cloud.account.id, user.name, source.ip, event.action, #event.outcome])
+false_positives:
+  - Planned changes to the audit configuration.

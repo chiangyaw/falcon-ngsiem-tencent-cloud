@@ -1,0 +1,19 @@
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+terraform.tfvars
+*.auto.tfvars
+crash.log
+
+# Build output
+ingestion/terraform/function/*.zip
+__pycache__/
+*.pyc
+
+# Local secrets
+.env
+*.env

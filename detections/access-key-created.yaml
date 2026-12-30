@@ -1,0 +1,16 @@
+name: Tencent Cloud - CAM access key created
+id: tencent-cloudaudit-002
+status: experimental
+severity: medium
+description: A new API access key (SecretId/SecretKey) was created. Attackers create keys to keep access after the initial compromise.
+mitre_attack:
+  tactic: TA0003 Persistence
+  technique: T1098.001 Account Manipulation - Additional Cloud Credentials
+search_window: 1h
+schedule: 15m
+query: |
+  #Vendor="tencent" #event.module="cloudaudit" #event.outcome="success"
+  | event.action=/^(CreateAccessKey|CreateApiKey)$/
+  | table([@timestamp, cloud.account.id, user.name, source.ip, event.action, Vendor.Resources.ResourceName])
+false_positives:
+  - Routine key rotation by an administrator or a CI pipeline.

@@ -1,0 +1,17 @@
+name: Tencent Cloud - Administrator policy attached
+id: tencent-cloudaudit-003
+status: experimental
+severity: high
+description: An administrator-level CAM policy was attached to a user, group or role.
+mitre_attack:
+  tactic: TA0004 Privilege Escalation
+  technique: T1098.003 Account Manipulation - Additional Cloud Roles
+search_window: 1h
+schedule: 15m
+query: |
+  #Vendor="tencent" #event.module="cloudaudit" #event.outcome="success"
+  | event.action=/^(AttachUserPolicy|AttachGroupPolicy|AttachRolePolicy|AttachPolicyVersion)$/
+  | @rawstring=/AdministratorAccess|QcloudCAMFullAccess/i
+  | table([@timestamp, cloud.account.id, user.name, source.ip, event.action])
+false_positives:
+  - Administrators onboarding a new admin.

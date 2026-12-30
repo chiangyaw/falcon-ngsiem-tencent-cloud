@@ -1,0 +1,16 @@
+name: Tencent Cloud - Burst of denied API calls
+id: tencent-cloudaudit-006
+status: experimental
+severity: low
+description: One identity made many failed API calls in a short time, typical of permission discovery with stolen keys.
+mitre_attack:
+  tactic: TA0007 Discovery
+  technique: T1580 Cloud Infrastructure Discovery
+search_window: 15m
+schedule: 15m
+query: |
+  #Vendor="tencent" #event.module="cloudaudit" #event.outcome="failure"
+  | groupBy([cloud.account.id, user.name, source.ip], function=[count(as=failures), count(event.action, distinct=true, as=distinct_actions)])
+  | failures >= 20 distinct_actions >= 5
+false_positives:
+  - Misconfigured automation retrying the same call. Tune the thresholds for your environment.
