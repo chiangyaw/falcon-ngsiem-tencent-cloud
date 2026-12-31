@@ -1,23 +1,31 @@
-# falcon-ngsiem-tencent-cloud
+# Falcon Next-Gen SIEM: Tencent Cloud CloudAudit Integration
 
 Send **Tencent Cloud CloudAudit** events to **CrowdStrike Falcon Next-Gen SIEM**, parse them into CPS/ECS fields,
 and run starter detections on them.
 
-> **v0.3.1.** The ingestion path is tested end to end. The parser is built from real (sanitized) CloudAudit events.
-> Delivery of CloudAudit events through a tracking set into CLS is not yet tested live. Test in a non-production account first.
+> [!NOTE]
+> **v0.3.1.** The ingestion path (CLS → SCF → HEC) is tested end to end. The parser is built from real (sanitized)
+> CloudAudit events. Delivery of CloudAudit events through a tracking set into CLS is not yet tested live.
+> Test in a non-production account first.
 
-```
-CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──> Falcon NG-SIEM
-                                   (CLS Function Processing)        parser + detections
-```
+## How it works
 
-| Folder | What |
+![Tencent Cloud CloudAudit → CLS topic → SCF function → Falcon Next-Gen SIEM HEC, parser and detections](docs/images/architecture.png)
+
+1. A **CloudAudit track** delivers management events (API and console calls) to a **CLS topic**.
+2. **CLS Function Processing** passes each batch to an **SCF function**, which posts the events to a Falcon
+   **HEC connection** using a Bearer API key.
+3. The **`tencent-cloud-cloudaudit` parser** maps events to CPS/ECS fields, and the **starter detections** run on them.
+
+## What you get
+
+| Folder | Contents |
 |---|---|
-| [`ingestion/terraform`](ingestion/terraform) | CLS logset/topic/index, CloudAudit track, SCF forwarder |
-| [`parser`](parser) | `tencent-cloud-cloudaudit` NG-SIEM parser with test cases and samples |
-| [`detections`](detections) | Seven starter rules with MITRE ATT&CK mapping |
+| [`ingestion/terraform`](ingestion/terraform) | CLS logset, topic and index; CloudAudit track; SCF forwarder |
+| [`parser`](parser) | `tencent-cloud-cloudaudit` NG-SIEM parser, with test cases and sample events |
+| [`detections`](detections) | Seven starter rules with MITRE ATT&CK mapping ([list below](#detections)) |
 | [`tools`](tools) | `scf_invoke.py` (egress test), `cost_estimate.py` (cost simulation), `validate_content.py` (CI checks) |
-| [`docs`](docs) | [Deploy](docs/deploy.md), [cost estimate](docs/cost.md), [troubleshooting](docs/troubleshooting.md) |
+| [`docs`](docs) | [Deploy guide](docs/deploy.md), [cost estimate](docs/cost.md), [troubleshooting](docs/troubleshooting.md) |
 | [`mssp`](mssp) | Partner / MSSP-owned ingestion: cross-account design and Tencent cost (documented, not yet tested) |
 
 ## Status
@@ -29,12 +37,36 @@ CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──
 | Parser | 0.2.0: built from real CloudAudit event detail (`eventVersion` 2), test cases from sanitized real events |
 | Detections | 3 checked against real event shapes (`test`), 4 `experimental` |
 
-Contributions with more real (sanitized) CloudAudit samples, especially CAM and VPC write calls, are the most useful thing you can add.
-
 ## Quick start
 
-See [docs/deploy.md](docs/deploy.md). Short version: create the HEC connection with this parser, `terraform apply`,
-enable CLS Function Processing in the console, run the egress test.
+**You need:** a Falcon Next-Gen SIEM tenant with permission to add parsers and data connections; a verified
+Tencent Cloud account with CLS, SCF and CloudAudit activated; Terraform; Python 3 for the test tool.
+
+1. **Falcon:** import [`parser/tencent-cloud-cloudaudit.yaml`](parser/tencent-cloud-cloudaudit.yaml), create an HEC
+   connection that uses it, and generate an API key.
+2. **Tencent Cloud:** create a CAM user with programmatic access only, then run `terraform apply` in
+   [`ingestion/terraform`](ingestion/terraform).
+3. **Console:** enable **CLS Function Processing** from the topic to the function. Terraform can't create this link.
+4. **Verify:** run the egress test (`tools/scf_invoke.py --egress-test`), then search NG-SIEM for
+   `#Vendor="tencent" #event.module="cloudaudit"`.
+
+Full steps, policies and teardown: [docs/deploy.md](docs/deploy.md). Something not arriving:
+[docs/troubleshooting.md](docs/troubleshooting.md).
+
+## Detections
+
+| Rule | Severity | Status | MITRE ATT&CK |
+|---|---|---|---|
+| [Root account console login](detections/root-console-login.yaml) | high | test | T1078.004 |
+| [Root console login without MFA](detections/root-console-login-no-mfa.yaml) | high | test | T1078.004 |
+| [Burst of denied API calls](detections/api-access-denied-burst.yaml) | low | test | T1580 |
+| [Administrator policy attached](detections/admin-policy-attached.yaml) | high | experimental | T1098.003 |
+| [CloudAudit track stopped or deleted](detections/audit-tampering.yaml) | high | experimental | T1562.008 |
+| [CAM access key created](detections/access-key-created.yaml) | medium | experimental | T1098.001 |
+| [Security group opened to the internet](detections/security-group-open-to-internet.yaml) | medium | experimental | T1562.007 |
+
+Each rule file holds the query, suggested window and schedule, and known false positives.
+See [detections/README.md](detections/README.md) for what `test` and `experimental` mean for each rule.
 
 ## CloudAudit event format
 
@@ -48,10 +80,19 @@ What the parser expects (from real events):
 - `userIdentity.sessionContext`, `requestParameters`, `responseElements` and `resources` are JSON **strings**,
   sometimes encoded twice. The parser unpacks `sessionContext` (e.g. `MFAUsed` on `ConsoleLogin`) and `requestParameters`.
 
-## Notes
+## Security notes
 
-- The HEC key is stored in the function's environment variables. Use Tencent Secrets Manager for production.
+- The HEC key is stored in the function's environment variables, visible to anyone who can read the function's
+  configuration. Use Tencent Secrets Manager for production.
 - CloudAudit's default retention and track limits apply; one track per account is enough for this design.
+
+## Contributing
+
+More real (sanitized) CloudAudit samples, especially CAM and VPC write calls, are the most useful thing you can add.
+Run `python3 tools/validate_content.py` before opening a pull request.
+
+The diagram's source is [`docs/images/architecture.html`](docs/images/architecture.html). Edit it and re-render the
+`#diagram` element to PNG at 2x; don't edit the PNG directly.
 
 ## License
 
