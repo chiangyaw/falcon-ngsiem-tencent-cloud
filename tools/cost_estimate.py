@@ -28,6 +28,7 @@ PRICE = {
     "scf_gbs": 0.0000167,
     "scf_egress_gb": 0.1203,        # public network outbound traffic
     "scf_basic_package_day": 0.06,  # charged after the first 3 months of SCF use
+    "cls_processing_gb": 0.032,     # CLS data processing (MSSP model, customer side)
 }
 SCF_PKG = {"invocations": 500_000, "gbs": 100_000, "egress_gb": 2}  # included in the basic package
 DAYS = 30
@@ -69,6 +70,22 @@ def estimate(events_per_day, avg_event_kb=2.0, retention_days=7, accounts=1,
             "costs": c, "total": sum(c.values())}
 
 
+def estimate_customer_side(events_per_day, avg_event_kb=2.0, retention_days=1, processing=True):
+    """MSSP model: the customer's own small CLS topic (no index) that forwards to the MSSP."""
+    ev_month = events_per_day * DAYS
+    gb_month = ev_month * avg_event_kb / 1024 / 1024
+    stored_gb = events_per_day * avg_event_kb / 1024 / 1024 * retention_days
+    c = {}
+    c["CLS write"] = gb_month * PRICE["cls_write_gb"]
+    c["CLS storage"] = stored_gb * PRICE["cls_storage_gb_day"] * DAYS
+    c["CLS partitions"] = PRICE["cls_partition_day"] * DAYS
+    c["CLS requests"] = (ev_month / 1_000_000) * PRICE["cls_requests_million"]
+    c["CLS data processing"] = gb_month * PRICE["cls_processing_gb"] if processing else 0.0
+    c["CloudAudit"] = 0.0
+    return {"events_month": ev_month, "gb_month": gb_month, "invocations": 0,
+            "costs": c, "total": sum(c.values())}
+
+
 def show(title, r):
     print(f"\n{title}")
     print(f"  {r['events_month']:,.0f} events/month, {r['gb_month']:.2f} GB/month, "
@@ -85,9 +102,17 @@ def main():
     ap.add_argument("--retention-days", type=int, default=7)
     ap.add_argument("--accounts", type=int, default=1, help="Tencent accounts, each with its own pipeline")
     ap.add_argument("--no-index", action="store_true", help="disable the CLS index (saves index cost; no CLS search)")
+    ap.add_argument("--mssp", action="store_true",
+                    help="MSSP model: show the customer-side relay topic and the MSSP-side pipeline separately")
     a = ap.parse_args()
     print("SIMULATION ONLY: ap-singapore list prices, 2026-12-30. Varies by region and volume.")
-    if a.events_per_day:
+    if a.mssp:
+        for title, epd in ([(f"Custom", a.events_per_day)] if a.events_per_day else SCENARIOS):
+            show(f"{title}: {epd:,} events/day - CUSTOMER account (relay topic, Data Processing)",
+                 estimate_customer_side(epd, a.avg_event_kb))
+            show(f"{title}: {epd:,} events/day - MSSP account (topic + SCF, per customer)",
+                 estimate(epd, a.avg_event_kb, a.retention_days, 1, index=not a.no_index))
+    elif a.events_per_day:
         show(f"Custom: {a.events_per_day:,} events/day x {a.accounts} account(s)",
              estimate(a.events_per_day, a.avg_event_kb, a.retention_days, a.accounts, index=not a.no_index))
     else:

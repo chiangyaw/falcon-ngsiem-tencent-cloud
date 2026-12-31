@@ -3,7 +3,7 @@
 Send **Tencent Cloud CloudAudit** events to **CrowdStrike Falcon Next-Gen SIEM**, parse them into CPS/ECS fields,
 and run starter detections on them.
 
-> **v0.2.0.** The ingestion path is tested end to end. The parser is built from real (sanitized) CloudAudit events.
+> **v0.3.1.** The ingestion path is tested end to end. The parser is built from real (sanitized) CloudAudit events.
 > Delivery of CloudAudit events through a tracking set into CLS is not yet tested live. Test in a non-production account first.
 
 ```
@@ -18,7 +18,7 @@ CloudAudit track ──> CLS topic ──> SCF function ──HEC (Bearer)──
 | [`detections`](detections) | Seven starter rules with MITRE ATT&CK mapping |
 | [`tools`](tools) | `scf_invoke.py` (egress test), `cost_estimate.py` (cost simulation), `validate_content.py` (CI checks) |
 | [`docs`](docs) | [Deploy](docs/deploy.md), [cost estimate](docs/cost.md), [troubleshooting](docs/troubleshooting.md) |
-| [`mssp`](mssp) | Partner / MSSP-owned ingestion: how it works and Tencent cost |
+| [`mssp`](mssp) | Partner / MSSP-owned ingestion: cross-account design and Tencent cost (documented, not yet tested) |
 
 ## Status
 
