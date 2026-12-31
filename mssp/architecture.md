@@ -3,18 +3,10 @@
 > **Not tested end to end across two accounts.** This design follows the Tencent Cloud documentation
 > linked below (read 2026-12-30). Validate it in a pilot before you rely on it.
 
-```
-Customer Tencent account                       MSSP Tencent account                           Customer's Falcon console
-┌───────────────────────────────────────┐      ┌──────────────────────────────────────────┐   (managed by the MSSP)
-│ CloudAudit track                      │      │                                          │
-│   └─> CLS topic "audit-relay"         │      │ CLS topic cust-a ─> SCF cust-a ── HEC ───┼─> NG-SIEM: parser + detections
-│       (1-day retention, no index)     │      │      ▲            (Function Processing)  │
-│         └─ cross-account forwarding ──┼──────┼──────┘                                   │
-│            (Ship to CLS or Data       │ role │  CAM role trusted by the customer        │
-│             Processing)               │ ARN +│  account, CLS as service carrier,        │
-└───────────────────────────────────────┘ ext. │  cls:UploadLog on topic cust-a only      │
-                                          ID   └──────────────────────────────────────────┘
-```
+![Partner / MSSP-owned ingestion: each customer's Tencent Cloud account forwards logs from a relay CLS topic, cross-account, to its own CLS topic and SCF function in the MSSP account, which sends them over HEC to that customer's Falcon Next-Gen SIEM](../docs/images/mssp-architecture.png)
+
+Each customer gets its own path: a relay topic in its own account, its own CAM role and external ID, and its own
+CLS topic, SCF function and HEC connector on the MSSP side. Nothing is shared between customers.
 
 ## Why the extra hop in the customer account
 

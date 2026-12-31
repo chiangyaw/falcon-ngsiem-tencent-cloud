@@ -10,6 +10,8 @@ receive the logs, the SCF forwarders, the Falcon HEC keys, and most of the Tence
 | [architecture.md](architecture.md) | How it works, cross-account authorization, onboarding and off-boarding, responsibilities, security |
 | [cost.md](cost.md) | Tencent Cloud cost, split between the customer and the MSSP |
 
+![Partner / MSSP-owned ingestion: customer accounts forward logs cross-account to per-customer CLS topics and SCF functions in the MSSP account, then to each customer's Falcon Next-Gen SIEM](../docs/images/mssp-architecture.png)
+
 The customer keeps a small footprint: one CloudAudit track, one short-retention CLS topic, and a
 cross-account forwarding task. No functions and no Falcon keys.
 
