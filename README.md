@@ -1,7 +1,8 @@
-# Falcon Next-Gen SIEM: Tencent Cloud CloudAudit Integration
+# Falcon Next-Gen SIEM: Tencent Cloud Integration
 
-Send **Tencent Cloud CloudAudit** events to **CrowdStrike Falcon Next-Gen SIEM**, parse them into CPS/ECS fields,
-and run starter detections on them.
+Send **Tencent Cloud** logs to **CrowdStrike Falcon Next-Gen SIEM** through Cloud Log Service (CLS): audit, network,
+security, host, container and application logs. Ready-made content (parser and starter detections) is included for
+**CloudAudit**, the Tencent Cloud audit log.
 
 > [!NOTE]
 > **v0.3.1.** The ingestion path (CLS → SCF → HEC) is tested end to end. The parser is built from real (sanitized)
