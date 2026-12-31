@@ -10,12 +10,27 @@ and run starter detections on them.
 
 ## How it works
 
-![Tencent Cloud CloudAudit → CLS topic → SCF function → Falcon Next-Gen SIEM HEC, parser and detections](docs/images/architecture.png)
+![Tencent Cloud logs (audit, network, security, host, container, application) → Cloud Log Service → SCF function → Falcon Next-Gen SIEM HEC](docs/images/architecture.png)
 
-1. A **CloudAudit track** delivers management events (API and console calls) to a **CLS topic**.
-2. **CLS Function Processing** passes each batch to an **SCF function**, which posts the events to a Falcon
-   **HEC connection** using a Bearer API key.
-3. The **`tencent-cloud-cloudaudit` parser** maps events to CPS/ECS fields, and the **starter detections** run on them.
+1. Tencent Cloud services send their logs to **Cloud Log Service (CLS)**, much as AWS services send logs to CloudWatch Logs.
+2. **CLS Function Processing** passes each batch of new logs to an **SCF function**, which posts them to a Falcon
+   **HEC data connector** over HTTPS.
+3. A **parser** maps the events to CPS/ECS fields, and **Next-Gen SIEM** searches and detections run on them.
+
+This repo ships everything for **CloudAudit** (the audit log): Terraform, a parser, and starter detections. The
+forwarder passes on any CLS record unchanged, so other logs in CLS can use the same path. Each log format usually needs
+its own HEC connector with a parser for that format, and its own copy of the forwarder pointed at that connector.
+
+| Log type | Examples shipped to CLS |
+|---|---|
+| Audit | CloudAudit operation logs |
+| Network | Flow Logs (ENI, NAT Gateway, CCN), CLB access logs, API Gateway, CDN |
+| Security | WAF access and attack logs, Cloud Firewall, Cloud Workload Protection, TCSS (container security) |
+| Host and container | CVM file logs and syslog via LogListener, TKE cluster and audit logs |
+| Application | CLS SDK / API, Kafka protocol, OpenTelemetry, SCF function logs |
+
+Source: Tencent Cloud CLS docs, [Tencent Cloud Service Log Access](https://www.tencentcloud.com/document/product/614/38200)
+and [Collection Overview](https://www.tencentcloud.com/document/product/614/31652). Only CloudAudit is tested with this repo.
 
 ## What you get
 
